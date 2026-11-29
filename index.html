@@ -77,6 +77,12 @@ h2{font-size:clamp(2rem,8vw,2.7rem)}
 .btn:active{transform:translateY(4px);box-shadow:0 2px 0 var(--boton-osc)}
 .btn.azul{background:var(--j2);box-shadow:0 6px 0 #23928d;color:#05201f}
 .btn.azul:active{box-shadow:0 2px 0 #23928d}
+.btn.morado{background:#a78bfa;box-shadow:0 6px 0 #6d4fd1;color:#1a0c3d}
+.btn.morado:active{box-shadow:0 2px 0 #6d4fd1}
+.codigo{font:800 3rem/1 var(--f-titulo);letter-spacing:.2em;color:var(--estrella);font-variant-numeric:tabular-nums;padding-left:.2em}
+.bloque{display:flex;flex-direction:column;align-items:center;gap:6px}
+.fila-codigo{display:flex;gap:8px;align-items:center}
+.fila-codigo input{text-transform:uppercase;letter-spacing:.2em;flex:1;min-width:0}
 .enlace{font:800 .95rem var(--f-texto);color:var(--tenue);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px}
 .nota{color:var(--tenue);font-size:.9rem!important}
 .grande{font:800 3.6rem/1 var(--f-titulo);color:var(--texto);font-variant-numeric:tabular-nums}
@@ -148,9 +154,11 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
         <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#8a6f5a"/><circle cx="9" cy="10" r="2.4" fill="#6b5444"/><circle cx="15" cy="15" r="1.8" fill="#6b5444"/></svg><span>Meteorito<small>Quita 1 vida</small></span></div>
         <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#a83a26"/><path d="M6 9l4 2-1 4 4-1 3 3M14 6l1 4 3 1" stroke="#ffb627" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><span>Super meteorito<small>Avisa con «!» · quita 2</small></span></div>
       </div>
+      <p class="nota">Superhéroes que te defienden 5 segundos: Robin (nivel 5), Batman (nivel 10), Ramoncho (nivel 15) y los tres juntos desde el nivel 20.</p>
       <div class="modos">
         <button class="btn" id="btnUno" type="button">1 jugador</button>
         <button class="btn azul" id="btnDos" type="button">2 jugadores</button>
+        <button class="btn morado" id="btnLinea" type="button">En línea · 2 aparatos</button>
       </div>
       <p class="nota" id="notaControles"></p>
       <button class="enlace" id="btnConfig" type="button">Configuración</button>
@@ -190,6 +198,39 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     </div>
   </div>
 
+  <div class="capa" id="pLinea" hidden>
+    <div class="panel">
+      <h2>En línea</h2>
+      <p>Cada uno abre el juego en su aparato. Uno crea la sala y el otro escribe el código o abre el enlace de invitación.</p>
+      <div class="form">
+        <div class="campo">
+          <label class="etiqueta" for="nombreLinea">Tu nombre</label>
+          <input type="text" id="nombreLinea" maxlength="12" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="modos" id="lineaElegir">
+        <button class="btn" id="btnCrear" type="button">Crear sala</button>
+      </div>
+      <div class="form" id="lineaUnir">
+        <div class="campo">
+          <label class="etiqueta" for="codigoSala">¿Te pasaron un código?</label>
+          <div class="fila-codigo">
+            <input type="text" id="codigoSala" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD">
+            <button class="btn azul" id="btnUnir" type="button">Unirme</button>
+          </div>
+        </div>
+      </div>
+      <div class="bloque" id="lineaSala" hidden>
+        <span class="etiqueta">Código de la sala</span>
+        <div class="codigo" id="codigoMostrar">----</div>
+        <button class="enlace" id="btnCopiarCodigo" type="button">Copiar enlace de invitación</button>
+      </div>
+      <p class="nota" id="lineaEstado" aria-live="polite"></p>
+      <button class="btn" id="btnEmpezarLinea" type="button" hidden>Empezar</button>
+      <button class="enlace" id="btnSalirLinea" type="button">Volver</button>
+    </div>
+  </div>
+
   <div class="capa" id="pPausa" hidden>
     <div class="panel">
       <h2>En pausa</h2>
@@ -210,6 +251,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 (() => {
   const cv = document.getElementById('juego'), ctx = cv.getContext('2d');
@@ -238,7 +280,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   function pintarInicio() {
     const [a, b] = cfg.nombres;
     $('eyebrowInicio').textContent = 'Reto para ' + a;
-    $('notaControles').textContent = 'Solo: dedo, mouse o flechas. En pareja: ' + a + ' (naranja) usa A y D, ' + b + ' (turquesa) las flechas; en pantalla táctil cada uno arrastra su nave.';
+    $('notaControles').textContent = 'Solo: dedo, mouse o flechas. En pareja: ' + a + ' (naranja) usa A y D, ' + b + ' (turquesa) las flechas; en pantalla táctil cada uno arrastra su nave. En línea: cada uno juega desde su propio aparato.';
     if (record > 0) { $('recordInicio').textContent = 'Récord: ' + record; $('recordInicio').hidden = false; }
   }
   function abrirConfig() {
@@ -262,7 +304,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   let W = 0, H = 0, t = 0, S = 52, Y = 0;
   const fondo = [];
   let naves = [], modo = 1;
-  let items = [], chispas = [], textos = [];
+  let items = [], chispas = [], textos = [], idSeq = 0, vidasMax = cfg.vidas, aliados = [], lasers = [];
   let estado = 'inicio', nivel = 1, spawnT = 0, shake = 0, flash = 0, lluviaT = 0, lluviaSpawn = 0;
   const punteros = new Map();
 
@@ -293,6 +335,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     megaGolpe() { this.tono(160, 40, .7, 'sawtooth', .16); this.tono(90, 30, .8, 'square', .08, .05); },
     alarma() { [0, .25].forEach(r => this.tono(740, 520, .18, 'square', .06, r)); },
     pum() { this.tono(300, 90, .2, 'square', .08); },
+    laser() { this.tono(1500, 280, .14, 'square', .035); },
+    heroes() { [523, 659, 784, 659, 784, 1046].forEach((f, i) => this.tono(f, f * 1.01, .16, 'triangle', .1, i * .11)); },
     vida() { this.tono(523, 784, .15, 'sine', .15); this.tono(784, 1046, .15, 'sine', .12, .1); },
     poder() { [392, 523, 659, 784, 1046, 1318].forEach((f, i) => this.tono(f, f * 1.02, .12, 'triangle', .09, i * .05)); },
     nivel() { [523, 659, 784, 1046].forEach((f, i) => this.tono(f, f * 1.01, .14, 'square', .05, i * .09)); },
@@ -363,7 +407,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     naves = [];
     for (let i = 0; i < n; i++) {
       const x = n === 1 ? W / 2 : W * (i ? .7 : .3);
-      naves.push({ i, x, tx: x, vx: 0, inv: 0, vidas: cfg.vidas, puntos: 0, racha: 0, activa: true, color: COLORES[i], nombre: cfg.nombres[i], izq: false, der: false, superT: 0, esc: 1 });
+      naves.push({ i, x, tx: x, vx: 0, inv: 0, vidas: vidasMax, puntos: 0, racha: 0, activa: true, color: COLORES[i], nombre: cfg.nombres[i], izq: false, der: false, superT: 0, esc: 1 });
     }
   }
 
@@ -395,7 +439,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     if (!forzado) {
       const r = Math.random();
       const pm = demo ? .25 : clamp(.28 + .04 * (nivel - 1) + D().met, .12, .55);
-      const faltaVida = naves.some(n => n.activa && n.vidas < cfg.vidas);
+      const faltaVida = naves.some(n => n.activa && n.vidas < vidasMax);
       if (!demo && nivel >= 2 && Math.random() < Math.min(.03 + .01 * nivel, .1)) tipo = 'mega';
       else if (r < pm) tipo = 'meteoro';
       else if (r < pm + .06) tipo = 'dorada';
@@ -405,7 +449,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     }
     const base = TAM[tipo] * (W < 500 ? .95 : 1.15);
     const it = {
-      tipo, r: base,
+      id: ++idSeq, tipo, r: base,
       x: base + Math.random() * (W - base * 2), y: -base * 2,
       vy: velocidad() * (.8 + Math.random() * .5) * (demo ? .5 : 1) * (tipo === 'dorada' ? 1.2 : tipo === 'mega' ? 1.25 : 1),
       rot: Math.random() * 6.28, vr: (Math.random() - .5) * 3,
@@ -422,6 +466,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   }
 
   function explotar(x, y, color, n) {
+    if (red.rol === 'host' && estado === 'jugando') red.ev.push(['x', +(x / W).toFixed(4), +(y / H).toFixed(4), color, n]);
     if (reduce) n = Math.ceil(n / 3);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, v = 80 + Math.random() * 200;
@@ -429,12 +474,21 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     }
   }
 
+  function texto(x, y, txt, color) {
+    textos.push({ x, y, txt, vida: .9, color });
+    if (red.rol === 'host' && estado === 'jugando') red.ev.push(['t', +(x / W).toFixed(4), +(y / H).toFixed(4), txt, color]);
+  }
+  function sacudir(k) {
+    shake = reduce ? 0 : (k > 1 ? .6 : .35); flash = k > 1 ? .5 : .35;
+    if (navigator.vibrate) { try { navigator.vibrate(k > 1 ? [120, 60, 160] : 120); } catch (e) {} }
+  }
+
   function perderVidas(n, k, x, y) {
     n.vidas = Math.max(0, n.vidas - k); n.racha = 0; n.inv = 1.3;
-    shake = reduce ? 0 : (k > 1 ? .6 : .35); flash = k > 1 ? .5 : .35;
+    if (red.rol === 'host') red.ev.push(['h', n.i, k]);
+    if (red.rol !== 'host' || n.i === 0) sacudir(k);
     if (k > 1) son.megaGolpe(); else son.golpe();
     explotar(x, y, k > 1 ? '#ff8a4a' : '#c9b29b', k > 1 ? 34 : 16);
-    if (navigator.vibrate) { try { navigator.vibrate(k > 1 ? [120, 60, 160] : 120); } catch (e) {} }
     if (n.vidas <= 0) {
       n.activa = false; explotar(n.x, Y, n.color, 30);
       if (naves.every(x => !x.activa)) fin();
@@ -450,10 +504,18 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     const mult = n.racha >= 10 ? 3 : n.racha >= 5 ? 2 : 1;
     const v = base * mult;
     n.puntos += v; son.estrella(base > 1 || mult > 1, n.i);
-    textos.push({ x: it.x, y: it.y, txt: '+' + v, vida: .9, color: modo === 2 ? n.color : (base > 1 ? '#ffb84a' : '#fff3c4') });
+    texto(it.x, it.y, '+' + v, modo === 2 ? n.color : (base > 1 ? '#ffb84a' : '#fff3c4'));
     const top = Math.max(...naves.map(x => x.puntos));
     const nv = 1 + Math.floor(top / 20);
-    if (nv > nivel) { nivel = nv; aviso('¡Nivel ' + nivel + '!'); son.nivel(); }
+    if (nv > nivel) {
+      let heroes = [];
+      for (let k = nivel + 1; k <= nv; k++) if (heroesDelNivel(k).length) heroes = heroesDelNivel(k);
+      nivel = nv; son.nivel();
+      if (heroes.length) {
+        llamarHeroes(heroes);
+        aviso(heroes.length > 1 ? '¡Nivel ' + nivel + '! Llegan los 3 superhéroes' : '¡Nivel ' + nivel + '! Llega ' + HEROES[heroes[0]].nombre);
+      } else aviso('¡Nivel ' + nivel + '!');
+    }
   }
 
   function atrapar(it, n) {
@@ -462,7 +524,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       case 'meteoro':
         if (n.superT > 0) {
           it.muerto = true; son.pum(); explotar(it.x, it.y, '#7ef0ff', 14);
-          n.puntos += 1; textos.push({ x: it.x, y: it.y, txt: '¡Pum! +1', vida: .9, color: '#7ef0ff' });
+          n.puntos += 1; texto(it.x, it.y, '¡Pum! +1', '#7ef0ff');
           break;
         }
         if (n.inv > 0) return;
@@ -480,8 +542,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
         break;
       case 'corazon':
         it.muerto = true;
-        n.vidas = Math.min(cfg.vidas, n.vidas + 1); son.vida(); explotar(it.x, it.y, '#ff5d8f', 14);
-        textos.push({ x: it.x, y: it.y, txt: '+♥', vida: .9, color: '#ff8fb1' });
+        n.vidas = Math.min(vidasMax, n.vidas + 1); son.vida(); explotar(it.x, it.y, '#ff5d8f', 14);
+        texto(it.x, it.y, '+♥', '#ff8fb1');
         break;
       case 'super':
         it.muerto = true;
@@ -502,6 +564,158 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     hud();
   }
 
+  // ---------- Superhéroes: llegan en ciertos niveles y disparan a los meteoritos 5 segundos ----------
+  const HEROES = {
+    robin:    { nombre: 'Robin',    anillo: '#ff5d8f', rayo: '#ff9ec0' },
+    batman:   { nombre: 'Batman',   anillo: '#5b5578', rayo: '#ffd34d' },
+    ramoncho: { nombre: 'Ramoncho', anillo: '#3fb6e6', rayo: '#9be7ff' }
+  };
+  function heroesDelNivel(nv) {
+    if (nv === 5) return ['robin'];
+    if (nv === 10) return ['batman'];
+    if (nv === 15) return ['ramoncho'];
+    if (nv >= 20 && nv % 5 === 0) return ['robin', 'batman', 'ramoncho'];
+    return [];
+  }
+  function llamarHeroes(lista) {
+    lista.forEach((tipo, k) => {
+      aliados = aliados.filter(a => a.tipo !== tipo);
+      const base = lista.length === 1 ? .5 : .22 + .28 * k;
+      aliados.push({ tipo, base, x: W * base, y: -60, t: 5, fase: Math.random() * 6.28, disparo: .4 + k * .12 });
+    });
+    son.heroes();
+  }
+  function rayo(x1, y1, x2, y2, color) {
+    lasers.push({ x1, y1, x2, y2, color, vida: .15 });
+    if (red.rol === 'host' && estado === 'jugando') red.ev.push(['l', +(x1 / W).toFixed(4), +(y1 / H).toFixed(4), +(x2 / W).toFixed(4), +(y2 / H).toFixed(4), color]);
+  }
+  function pasoAliados(dt) {
+    for (const a of aliados) {
+      a.t -= dt;
+      const objetivoY = H * .42 + Math.sin(t * 2 + a.fase) * 12;
+      if (a.t > 0) {
+        a.y += (objetivoY - a.y) * Math.min(1, dt * 3);
+        a.x = clamp(W * a.base + Math.sin(t * 1.4 + a.fase) * W * .14, 34, W - 34);
+        a.disparo -= dt;
+        if (a.disparo <= 0 && a.y > objetivoY - 40 && estado === 'jugando') {
+          a.disparo = .35;
+          let mejor = null, dm = Infinity;
+          for (const it of items) {
+            if (it.muerto || it.alerta > 0 || (it.tipo !== 'meteoro' && it.tipo !== 'mega') || it.y < 0) continue;
+            const d = Math.hypot(it.x - a.x, it.y - a.y);
+            if (d < dm) { dm = d; mejor = it; }
+          }
+          if (mejor) {
+            rayo(a.x, a.y, mejor.x, mejor.y, HEROES[a.tipo].rayo);
+            son.laser();
+            mejor.golpes = (mejor.golpes || 0) + 1;
+            if (mejor.tipo === 'meteoro' || mejor.golpes >= 2) {
+              mejor.muerto = true;
+              explotar(mejor.x, mejor.y, HEROES[a.tipo].rayo, mejor.tipo === 'mega' ? 30 : 14);
+            }
+          }
+        }
+      } else a.y -= 380 * dt;
+    }
+    aliados = aliados.filter(a => a.y > -90);
+  }
+  function dibGato(R, tipo) {
+    const negro = tipo === 'batman';
+    const piel = negro ? '#1c1a24' : '#f7f5f0', mancha = '#1c1a24';
+    const y = R * .02, c = R * .56;
+    ctx.fillStyle = piel;
+    ctx.beginPath(); ctx.moveTo(-c * .95, y - c * .3); ctx.lineTo(-c * .72, y - c * 1.3); ctx.lineTo(-c * .15, y - c * .78); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = negro ? piel : mancha;
+    ctx.beginPath(); ctx.moveTo(c * .95, y - c * .3); ctx.lineTo(c * .72, y - c * 1.3); ctx.lineTo(c * .15, y - c * .78); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff9ec0';
+    ctx.beginPath(); ctx.moveTo(-c * .78, y - c * .55); ctx.lineTo(-c * .68, y - c * 1.05); ctx.lineTo(-c * .38, y - c * .78); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(c * .78, y - c * .55); ctx.lineTo(c * .68, y - c * 1.05); ctx.lineTo(c * .38, y - c * .78); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = piel;
+    ctx.beginPath(); ctx.ellipse(0, y, c, c * .86, 0, 0, 6.28); ctx.fill();
+    if (!negro) {
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(0, y, c, c * .86, 0, 0, 6.28); ctx.clip();
+      ctx.fillStyle = mancha;
+      ctx.beginPath(); ctx.ellipse(c * .5, y - c * .4, c * .58, c * .48, .4, 0, 6.28); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-c * .2, y + c * .95, c * .5, c * .3, 0, 0, 6.28); ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = negro ? '#ffd34d' : '#5ee6a0';
+    ctx.beginPath(); ctx.ellipse(-c * .38, y - c * .08, c * .18, c * .21, 0, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c * .38, y - c * .08, c * .18, c * .21, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#0d0b12';
+    ctx.beginPath(); ctx.ellipse(-c * .38, y - c * .08, c * .06, c * .16, 0, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c * .38, y - c * .08, c * .06, c * .16, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#ff7a9a';
+    ctx.beginPath(); ctx.moveTo(-c * .1, y + c * .2); ctx.lineTo(c * .1, y + c * .2); ctx.lineTo(0, y + c * .32); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = negro ? 'rgba(255,255,255,.75)' : '#6b6578'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const s of [-1, 1]) {
+      ctx.moveTo(s * c * .25, y + c * .3); ctx.lineTo(s * c * .95, y + c * .22);
+      ctx.moveTo(s * c * .25, y + c * .38); ctx.lineTo(s * c * .92, y + c * .45);
+    }
+    ctx.stroke();
+  }
+  function dibPerro(R) {
+    const y = R * .04, c = R * .58;
+    ctx.fillStyle = '#3b2f2a';
+    ctx.beginPath(); ctx.ellipse(-c * .92, y - c * .2, c * .3, c * .52, .5, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(c * .92, y - c * .2, c * .3, c * .52, -.5, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#e3c08f';
+    ctx.beginPath(); ctx.ellipse(0, y, c, c * .9, 0, 0, 6.28); ctx.fill();
+    ctx.strokeStyle = '#b8925f'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, y - c * .2, c * .35, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+    ctx.fillStyle = '#3b2f2a';
+    ctx.beginPath(); ctx.ellipse(0, y + c * .36, c * .56, c * .4, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#1a1412';
+    ctx.beginPath(); ctx.arc(-c * .42, y - c * .14, c * .17, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(c * .42, y - c * .14, c * .17, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-c * .37, y - c * .2, c * .05, 0, 6.28); ctx.fill();
+    ctx.beginPath(); ctx.arc(c * .47, y - c * .2, c * .05, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#0d0a09';
+    ctx.beginPath(); ctx.ellipse(0, y + c * .2, c * .18, c * .11, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#ff7a9a';
+    ctx.beginPath(); ctx.ellipse(0, y + c * .62, c * .13, c * .16, 0, 0, 6.28); ctx.fill();
+  }
+  function dibHeroe(a) {
+    const h = HEROES[a.tipo]; if (!h) return;
+    const R = clamp(W * .045, 24, 34);
+    ctx.save(); ctx.translate(a.x, a.y);
+    ctx.fillStyle = 'rgba(126,240,255,.55)';
+    ctx.beginPath(); ctx.ellipse(0, R * 1.05, R * .35, R * (.35 + (reduce ? 0 : Math.random() * .2)), 0, 0, 6.28); ctx.fill();
+    ctx.shadowColor = h.rayo; ctx.shadowBlur = 18;
+    ctx.fillStyle = 'rgba(30,40,90,.85)';
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R * .96, 0, 6.28); ctx.clip();
+    if (a.tipo === 'ramoncho') dibPerro(R); else dibGato(R, a.tipo);
+    ctx.fillStyle = 'rgba(190,230,255,.12)'; ctx.fillRect(-R, -R, R * 2, R * 2);
+    ctx.restore();
+    ctx.fillStyle = h.anillo;
+    ctx.beginPath(); ctx.ellipse(0, R * .62, R * 1.28, R * .3, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.arc(k * R * .72, R * .62, R * .08, 0, 6.28); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, R * .78, Math.PI * 1.15, Math.PI * 1.45); ctx.stroke();
+    ctx.font = '800 14px "Baloo 2", "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff7e6';
+    ctx.fillText(h.nombre, 0, R * 1.75 + 8);
+    ctx.restore();
+  }
+  function dibRayos() {
+    for (const l of lasers) {
+      ctx.save();
+      ctx.globalAlpha = clamp(l.vida / .15, 0, 1);
+      ctx.strokeStyle = l.color; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.shadowColor = l.color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   // ---------- Interfaz ----------
   function hud() {
     [0, 1].forEach(i => {
@@ -514,8 +728,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       nombre.style.color = n.color;
       el.querySelector('.pts').textContent = n.puntos;
       const cont = el.querySelector('.vidas');
-      if (cont.children.length !== cfg.vidas) {
-        cont.replaceChildren(...Array.from({ length: cfg.vidas }, () => { const s = document.createElement('span'); s.textContent = '♥'; return s; }));
+      if (cont.children.length !== vidasMax) {
+        cont.replaceChildren(...Array.from({ length: vidasMax }, () => { const s = document.createElement('span'); s.textContent = '♥'; return s; }));
       }
       [...cont.children].forEach((s, k) => s.classList.toggle('apagada', k >= n.vidas));
       el.classList.toggle('fuera', !n.activa);
@@ -523,6 +737,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     $('hud').classList.toggle('dos', modo === 2);
   }
   function aviso(txt) {
+    if (red.rol === 'host' && estado === 'jugando') red.ev.push(['a', txt]);
     const a = $('aviso');
     a.textContent = txt; a.hidden = false;
     a.classList.remove('mostrar'); void a.offsetWidth; a.classList.add('mostrar');
@@ -531,13 +746,15 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   function iniciar(m) {
     son.init(); son.musica();
     if (m) modo = m;
+    vidasMax = cfg.vidas;
     crearNaves(modo);
-    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; spawnT = .6; lluviaT = 0;
+    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; spawnT = .6; lluviaT = 0; aliados = []; lasers = [];
     punteros.clear();
-    $('pInicio').hidden = true; $('pFin').hidden = true; $('pPausa').hidden = true; $('pConfig').hidden = true; $('hud').hidden = false;
+    $('pInicio').hidden = true; $('pFin').hidden = true; $('pPausa').hidden = true; $('pConfig').hidden = true; $('pLinea').hidden = true; $('hud').hidden = false;
     hud(); aviso('¡A volar!');
   }
   function fin() {
+    if (red.rol === 'host' && red.conn && red.conn.open) { enviarSnap(); red.conn.send({ t: 'fin' }); }
     estado = 'fin'; son.fin(); lluviaT = 0;
     const mejor = Math.max(...naves.map(n => n.puntos));
     const nuevoRecord = mejor > record;
@@ -563,21 +780,27 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     setTimeout(() => { $('pFin').hidden = false; $('btnOtra').focus({ preventScroll: true }); }, 700);
   }
   function menu() {
-    estado = 'inicio'; crearNaves(1); items = [];
+    estado = 'inicio'; vidasMax = cfg.vidas; crearNaves(1); items = []; aliados = []; lasers = [];
     $('pFin').hidden = true; $('hud').hidden = true; $('pInicio').hidden = false;
     pintarInicio();
   }
-  function pausar() { if (estado !== 'jugando') return; estado = 'pausa'; if (son.ac) son.ac.suspend(); $('pPausa').hidden = false; $('btnSeguir').focus({ preventScroll: true }); }
-  function seguir() { if (estado !== 'pausa') return; estado = 'jugando'; $('pPausa').hidden = true; son.init(); }
+  function pausar(remoto) { if (estado !== 'jugando') return; if (!remoto && red.conn && red.conn.open) red.conn.send({ t: 'pausa' }); estado = 'pausa'; if (son.ac) son.ac.suspend(); $('pPausa').hidden = false; $('btnSeguir').focus({ preventScroll: true }); }
+  function seguir(remoto) { if (estado !== 'pausa') return; if (!remoto && red.conn && red.conn.open) red.conn.send({ t: 'seguir' }); estado = 'jugando'; $('pPausa').hidden = true; son.init(); }
 
   $('btnUno').addEventListener('click', () => iniciar(1));
   $('btnDos').addEventListener('click', () => iniciar(2));
-  $('btnOtra').addEventListener('click', () => iniciar());
-  $('btnMenu').addEventListener('click', menu);
+  $('btnOtra').addEventListener('click', () => {
+    if (red.rol === 'guest') {
+      if (red.conn && red.conn.open) red.conn.send({ t: 'otra' });
+      $('finRecord').textContent = 'Esperando a ' + red.nombreRemoto + '…';
+    } else if (red.rol === 'host') iniciarLinea();
+    else iniciar();
+  });
+  $('btnMenu').addEventListener('click', () => { cerrarRed(); menu(); });
   $('btnConfig').addEventListener('click', abrirConfig);
   $('btnGuardar').addEventListener('click', guardarConfig);
-  $('btnPausa').addEventListener('click', pausar);
-  $('btnSeguir').addEventListener('click', seguir);
+  $('btnPausa').addEventListener('click', () => pausar());
+  $('btnSeguir').addEventListener('click', () => seguir());
   $('btnSonido').addEventListener('click', e => {
     son.mudo = !son.mudo;
     e.currentTarget.setAttribute('aria-pressed', son.mudo);
@@ -593,11 +816,203 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     else if (estado !== 'pausa' && son.ac) son.ac.resume();
   });
 
+  // ---------- En línea (dos aparatos, conexión directa con PeerJS) ----------
+  // El aparato que crea la sala es el anfitrión: corre la partida y envía el estado ~25 veces por segundo.
+  // El invitado mueve su propia nave, envía su posición y dibuja lo que recibe.
+  const red = { rol: null, peer: null, conn: null, nombreRemoto: '', miNombre: '', ultimoEnvio: 0, ev: [], mapa: new Map(), remotoX: null, codigo: '' };
+  const PREFIJO = 'cazador-estrellas-v1-';
+  const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const SONIDOS = new Set(['estrella', 'golpe', 'megaGolpe', 'alarma', 'pum', 'vida', 'poder', 'nivel', 'laser', 'heroes']);
+  SONIDOS.forEach(k => {
+    const original = son[k];
+    if (!original) return;
+    son[k] = function (...a) { if (red.rol === 'host' && estado === 'jugando') red.ev.push(['s', k, a]); return original.apply(son, a); };
+  });
+  const miNave = () => naves[red.rol === 'guest' ? 1 : 0];
+  const estadoLinea = txt => { $('lineaEstado').textContent = txt; };
+  const miNombre = () => $('nombreLinea').value.trim().slice(0, 12) || 'Jugador';
+  function codigoNuevo() { let c = ''; for (let i = 0; i < 4; i++) c += LETRAS[Math.floor(Math.random() * LETRAS.length)]; return c; }
+
+  function reiniciarPanelLinea() {
+    $('lineaSala').hidden = true; $('lineaUnir').hidden = false; $('lineaElegir').hidden = false; $('btnEmpezarLinea').hidden = true;
+    estadoLinea(typeof Peer === 'undefined' ? 'El modo en línea no cargó. Revisa el internet y recarga la página.' : '');
+  }
+  function abrirLinea(codigo) {
+    $('pInicio').hidden = true; $('pLinea').hidden = false;
+    $('nombreLinea').value = cfg.nombres[0];
+    if (codigo) $('codigoSala').value = codigo;
+    reiniciarPanelLinea();
+  }
+  function cerrarRed() {
+    const c = red.conn, p = red.peer;
+    red.rol = null; red.conn = null; red.peer = null; red.remotoX = null; red.mapa = new Map(); red.ev = [];
+    try { if (c) c.close(); } catch (e) {}
+    try { if (p) p.destroy(); } catch (e) {}
+  }
+  function prepararConn(c) {
+    c.on('open', () => c.send({ t: 'hola', nombre: red.miNombre }));
+    c.on('data', recibir);
+    c.on('close', desconectado);
+    c.on('error', desconectado);
+  }
+  function crearSala() {
+    if (typeof Peer === 'undefined') return;
+    son.init(); son.musica();
+    cerrarRed();
+    const codigo = codigoNuevo();
+    red.rol = 'host'; red.miNombre = miNombre(); red.codigo = codigo;
+    estadoLinea('Creando sala…');
+    const peer = new Peer(PREFIJO + codigo); red.peer = peer;
+    peer.on('open', () => {
+      $('codigoMostrar').textContent = codigo;
+      $('lineaSala').hidden = false; $('lineaUnir').hidden = true; $('lineaElegir').hidden = true;
+      estadoLinea('Esperando al otro jugador…');
+    });
+    peer.on('connection', c => {
+      if (red.conn && red.conn.open) { c.close(); return; }
+      red.conn = c; prepararConn(c);
+    });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id') { crearSala(); return; }
+      if (red.conn && red.conn.open) return;
+      estadoLinea('No se pudo crear la sala (' + err.type + '). Intenta de nuevo.');
+    });
+  }
+  function unirse() {
+    if (typeof Peer === 'undefined') return;
+    const codigo = $('codigoSala').value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(codigo)) { estadoLinea('El código tiene 4 letras o números.'); return; }
+    son.init(); son.musica();
+    cerrarRed();
+    red.rol = 'guest'; red.miNombre = miNombre();
+    estadoLinea('Conectando…');
+    const peer = new Peer(); red.peer = peer;
+    peer.on('open', () => { const c = peer.connect(PREFIJO + codigo, { serialization: 'json' }); red.conn = c; prepararConn(c); });
+    peer.on('error', err => {
+      if (red.conn && red.conn.open) return;
+      estadoLinea(err.type === 'peer-unavailable' ? 'No encontré esa sala. Revisa el código.' : 'No se pudo conectar (' + err.type + ').');
+    });
+  }
+  function desconectado() {
+    if (!red.rol) return;
+    cerrarRed();
+    if (estado === 'jugando' || estado === 'pausa' || estado === 'fin') { $('pPausa').hidden = true; menu(); aviso('Se perdió la conexión'); }
+    else if (!$('pLinea').hidden) { reiniciarPanelLinea(); estadoLinea('Se perdió la conexión. Intenta de nuevo.'); }
+  }
+  function iniciarLinea() {
+    if (!red.conn || !red.conn.open) return;
+    red.ev = [];
+    iniciar(2);
+    naves[0].nombre = red.miNombre; naves[1].nombre = red.nombreRemoto || 'Invitado';
+    red.remotoX = null; hud();
+    red.conn.send({ t: 'inicio', nombres: [naves[0].nombre, naves[1].nombre], vidas: vidasMax });
+  }
+  function iniciarInvitado(d) {
+    son.init(); son.musica();
+    vidasMax = d.vidas === 5 ? 5 : 3;
+    modo = 2; crearNaves(2);
+    const nom = Array.isArray(d.nombres) ? d.nombres : [];
+    naves[0].nombre = String(nom[0] || 'Jugador 1').slice(0, 12);
+    naves[1].nombre = String(nom[1] || 'Jugador 2').slice(0, 12);
+    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; lluviaT = 0; red.mapa = new Map(); aliados = []; lasers = [];
+    ['pInicio', 'pFin', 'pPausa', 'pConfig', 'pLinea'].forEach(id => { $(id).hidden = true; });
+    $('hud').hidden = false; hud();
+  }
+  function enviarSnap() {
+    const c = red.conn; if (!c || !c.open) return;
+    c.send({
+      t: 's', n: nivel, l: lluviaT > 0 ? 1 : 0,
+      i: items.map(it => [it.id, it.tipo, +(it.x / W).toFixed(4), +(it.y / H).toFixed(4), +it.rot.toFixed(2), it.alerta > 0 ? 1 : 0]),
+      v: naves.map(n => [+(n.x / W).toFixed(4), n.vidas, n.puntos, n.activa ? 1 : 0, +n.superT.toFixed(2), n.inv > 0 ? 1 : 0]),
+      h: aliados.map(a => [a.tipo, +(a.x / W).toFixed(4), +(a.y / H).toFixed(4)]),
+      e: red.ev
+    });
+    red.ev = [];
+  }
+  function aplicarSnap(d) {
+    if (typeof d.n === 'number') nivel = d.n;
+    lluviaT = d.l ? 1 : 0;
+    const vistos = new Set();
+    for (const f of (Array.isArray(d.i) ? d.i : [])) {
+      const [id, tipo, x, y, rot, al] = f;
+      if (!TAM[tipo]) continue;
+      vistos.add(id);
+      let it = red.mapa.get(id);
+      if (!it) { it = { id, tipo, r: TAM[tipo] * (W < 500 ? .95 : 1.15), x: x * W, y: y * H, rot, fase: Math.random() * 6.28 }; red.mapa.set(id, it); }
+      it.tx = x * W; it.ty = y * H; it.rot = rot; it.alerta = al ? 1 : 0;
+    }
+    for (const id of [...red.mapa.keys()]) if (!vistos.has(id)) red.mapa.delete(id);
+    items = [...red.mapa.values()];
+    (Array.isArray(d.v) ? d.v : []).forEach((v, k) => {
+      const n = naves[k]; if (!n) return;
+      if (k === 0) n.tx = v[0] * W;
+      n.vidas = v[1]; n.puntos = v[2];
+      if (n.activa && !v[3]) explotar(n.x, Y, n.color, 30);
+      n.activa = !!v[3]; n.superT = v[4];
+      if (v[5] && n.inv <= 0) n.inv = 1.3; else if (!v[5]) n.inv = 0;
+    });
+    aliados = (Array.isArray(d.h) ? d.h : []).filter(a => Array.isArray(a) && HEROES[a[0]]).map(a => {
+      const prev = aliados.find(p => p.tipo === a[0]);
+      return { tipo: a[0], tx: a[1] * W, ty: a[2] * H, x: prev ? prev.x : a[1] * W, y: prev ? prev.y : a[2] * H };
+    });
+    for (const e of (Array.isArray(d.e) ? d.e : [])) evento(e);
+    hud();
+  }
+  function evento(e) {
+    if (!Array.isArray(e)) return;
+    switch (e[0]) {
+      case 'a': aviso(String(e[1])); break;
+      case 's': if (SONIDOS.has(e[1]) && son[e[1]]) son[e[1]](...(Array.isArray(e[2]) ? e[2] : [])); break;
+      case 'x': explotar(e[1] * W, e[2] * H, String(e[3]), Math.min(40, +e[4] || 0)); break;
+      case 't': textos.push({ x: e[1] * W, y: e[2] * H, txt: String(e[3]), vida: .9, color: String(e[4]) }); break;
+      case 'h': if (e[1] === 1) sacudir(e[2]); break;
+      case 'l': lasers.push({ x1: e[1] * W, y1: e[2] * H, x2: e[3] * W, y2: e[4] * H, color: String(e[5]), vida: .15 }); break;
+    }
+  }
+  function recibir(d) {
+    if (!d || typeof d !== 'object') return;
+    switch (d.t) {
+      case 'hola':
+        red.nombreRemoto = String(d.nombre || '').slice(0, 12) || 'Invitado';
+        $('lineaUnir').hidden = true; $('lineaElegir').hidden = true;
+        if (red.rol === 'host') { estadoLinea(red.nombreRemoto + ' se unió. ¡Listos para jugar!'); $('btnEmpezarLinea').hidden = false; $('btnEmpezarLinea').focus({ preventScroll: true }); }
+        else estadoLinea('Conectado con ' + red.nombreRemoto + '. Esperando a que empiece…');
+        break;
+      case 'x': if (red.rol === 'host' && typeof d.x === 'number' && isFinite(d.x)) red.remotoX = clamp(d.x, 0, 1); break;
+      case 'pausa': pausar(true); break;
+      case 'seguir': seguir(true); break;
+      case 'otra': if (red.rol === 'host' && estado === 'fin') iniciarLinea(); break;
+      case 'inicio': if (red.rol === 'guest') iniciarInvitado(d); break;
+      case 's': if (red.rol === 'guest' && estado === 'jugando') aplicarSnap(d); break;
+      case 'fin': if (red.rol === 'guest' && estado === 'jugando') fin(); break;
+    }
+  }
+  function pasoInvitado(dt) {
+    if (estado !== 'jugando') return;
+    const k = Math.min(1, dt * 15);
+    for (const it of items) { it.x += (it.tx - it.x) * k; it.y += (it.ty - it.y) * k; }
+    for (const a of aliados) { a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k; }
+    const ahora = performance.now();
+    if (red.conn && red.conn.open && naves[1] && ahora - red.ultimoEnvio > 33) { red.ultimoEnvio = ahora; red.conn.send({ t: 'x', x: +(naves[1].x / W).toFixed(4) }); }
+  }
+
+  $('btnLinea').addEventListener('click', () => abrirLinea());
+  $('btnCrear').addEventListener('click', crearSala);
+  $('btnUnir').addEventListener('click', unirse);
+  $('btnEmpezarLinea').addEventListener('click', iniciarLinea);
+  $('btnSalirLinea').addEventListener('click', () => { cerrarRed(); $('pLinea').hidden = true; $('pInicio').hidden = false; pintarInicio(); });
+  $('btnCopiarCodigo').addEventListener('click', () => {
+    const url = location.origin + location.pathname + '#sala-' + red.codigo;
+    const manual = () => estadoLinea('Copia y envía este enlace: ' + url);
+    try { navigator.clipboard.writeText(url).then(() => estadoLinea('Enlace copiado. Envíaselo al otro jugador.'), manual); } catch (e) { manual(); }
+  });
+
   // ---------- Controles ----------
   const xDe = e => clamp(e.clientX - cv.getBoundingClientRect().left, S / 2, W - S / 2);
   cv.addEventListener('pointerdown', e => {
     if (estado !== 'jugando') return;
     const x = xDe(e);
+    if (red.rol) { const m = miNave(); if (m && m.activa) { punteros.set(e.pointerId, m); m.tx = x; } return; }
     const tomadas = new Set(punteros.values());
     const libres = naves.filter(n => n.activa && !tomadas.has(n));
     const opciones = libres.length ? libres : naves.filter(n => n.activa);
@@ -610,7 +1025,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   cv.addEventListener('pointermove', e => {
     if (estado !== 'jugando') return;
     let n = punteros.get(e.pointerId);
-    if (!n && modo === 1 && e.pointerType === 'mouse') n = naves[0];
+    if (!n && e.pointerType === 'mouse' && (modo === 1 || red.rol)) n = red.rol ? miNave() : naves[0];
     if (n && n.activa) n.tx = xDe(e);
   });
   const soltar = e => punteros.delete(e.pointerId);
@@ -619,12 +1034,16 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
 
   const escribiendo = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
   function teclaNave(k) {
+    if (red.rol) return ['a', 'A', 'd', 'D', 'ArrowLeft', 'ArrowRight'].includes(k) ? miNave() : null;
     if (k === 'a' || k === 'A' || k === 'd' || k === 'D') return naves[0];
     if (k === 'ArrowLeft' || k === 'ArrowRight') return naves[modo === 2 ? 1 : 0];
     return null;
   }
   addEventListener('keydown', e => {
-    if (escribiendo(e)) { if (e.key === 'Enter') guardarConfig(); return; }
+    if (escribiendo(e)) {
+      if (e.key === 'Enter') { if (!$('pConfig').hidden) guardarConfig(); else if (e.target.id === 'codigoSala') unirse(); }
+      return;
+    }
     const n = teclaNave(e.key);
     if (n) {
       e.preventDefault();
@@ -648,6 +1067,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     if (estado === 'inicio' && naves[0]) naves[0].tx = W / 2 + Math.sin(t * .8) * W * .25;
     for (const n of naves) {
       if (!n.activa) continue;
+      if (red.rol === 'host' && n.i === 1 && red.remotoX != null) n.tx = red.remotoX * W;
       if (estado === 'jugando') {
         if (n.izq) n.tx -= W * 1.1 * dt;
         if (n.der) n.tx += W * 1.1 * dt;
@@ -661,6 +1081,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       n.esc += ((n.superT > 0 ? 1.5 : 1) - n.esc) * Math.min(1, dt * 6);
     }
 
+    if (red.rol === 'guest') pasoInvitado(dt);
+    else {
     if (estado === 'jugando' && lluviaT > 0) {
       lluviaT -= dt; lluviaSpawn -= dt;
       if (lluviaSpawn <= 0) { nuevo(false, Math.random() < .12 ? 'dorada' : 'estrella'); lluviaSpawn = .07; }
@@ -691,11 +1113,15 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       }
       if (it.y > H + 60) it.muerto = true;
     }
+    pasoAliados(dt);
     items = items.filter(i => !i.muerto);
+    }
     for (const c of chispas) { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 320 * dt; c.vida -= dt; }
     chispas = chispas.filter(c => c.vida > 0);
     for (const x of textos) { x.y -= 60 * dt; x.vida -= dt; }
     textos = textos.filter(x => x.vida > 0);
+    for (const l of lasers) l.vida -= dt;
+    lasers = lasers.filter(l => l.vida > 0);
     if (shake > 0) shake -= dt;
     if (flash > 0) flash -= dt;
   }
@@ -715,7 +1141,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     ctx.closePath();
   }
   function dibAlerta(it) {
-    if (Math.floor(it.alerta * 8) % 2 && !reduce) return;
+    if (Math.floor(t * 8) % 2 && !reduce) return;
     const x = it.x, y = 96, s = 22;
     ctx.save();
     ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
@@ -885,6 +1311,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     ctx.globalAlpha = 1;
     dibLuna();
     for (const it of items) dibItem(it);
+    dibRayos();
+    for (const a of aliados) dibHeroe(a);
     for (const c of chispas) {
       ctx.globalAlpha = clamp(c.vida * 2, 0, 1); ctx.fillStyle = c.color;
       ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.28); ctx.fill();
@@ -902,12 +1330,16 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   function loop(now) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (estado !== 'pausa') update(dt);
+    if (red.rol === 'host' && estado === 'jugando' && red.conn && red.conn.open && now - red.ultimoEnvio > 40) { red.ultimoEnvio = now; enviarSnap(); }
     draw();
     requestAnimationFrame(loop);
   }
   resize();
   crearNaves(1);
   for (let i = 0; i < 5; i++) { nuevo(true); items[i].y = H * (.1 + i * .15); }
+  const sala = location.hash.match(/^#sala-([A-Za-z0-9]{4})$/);
+  if (sala) abrirLinea(sala[1].toUpperCase());
+  if (location.hash === '#heroes') { iniciar(1); nivel = 4; llamarHeroes(['robin', 'batman', 'ramoncho']); }
   requestAnimationFrame(loop);
 })();
 </script>
