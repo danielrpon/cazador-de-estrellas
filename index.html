@@ -163,7 +163,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
         <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#8a6f5a"/><circle cx="9" cy="10" r="2.4" fill="#6b5444"/><circle cx="15" cy="15" r="1.8" fill="#6b5444"/></svg><span>Meteorito<small>Quita 1 vida</small></span></div>
         <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#a83a26"/><path d="M6 9l4 2-1 4 4-1 3 3M14 6l1 4 3 1" stroke="#ffb627" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg><span>Super meteorito<small>Avisa con «!» · quita 2</small></span></div>
       </div>
-      <p class="nota">Superhéroes que te defienden 5 segundos: Robin (nivel 5), Batman (nivel 10), Ramoncho (nivel 15) y los tres juntos desde el nivel 20.</p>
+      <p class="nota">Superhéroes que te defienden 5 segundos: Robin (nivel 5), Ramoncho (nivel 15) y los tres juntos desde el nivel 20.</p>
+      <p class="nota">Nivel 10: llega la archienemiga Aurora Groseronta llorando. Tu nave lanza amorotis sola: esquiva sus lágrimas hasta que deje de llorar y se vuelva buena. Batman, Robin y Ramoncho llegan a ayudar.</p>
       <div class="modos">
         <button class="btn" id="btnUno" type="button">1 jugador</button>
         <button class="btn azul" id="btnDos" type="button">2 jugadores</button>
@@ -379,6 +380,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     megaGolpe() { this.tono(160, 40, .7, 'sawtooth', .16); this.tono(90, 30, .8, 'square', .08, .05); },
     alarma() { [0, .25].forEach(r => this.tono(740, 520, .18, 'square', .06, r)); },
     pum() { this.tono(300, 90, .2, 'square', .08); },
+    gota() { this.tono(1100, 420, .14, 'sine', .05); },
     laser() { this.tono(1500, 280, .14, 'square', .035); },
     heroes() { [523, 659, 784, 659, 784, 1046].forEach((f, i) => this.tono(f, f * 1.01, .16, 'triangle', .1, i * .11)); },
     vida() { this.tono(523, 784, .15, 'sine', .15); this.tono(784, 1046, .15, 'sine', .12, .1); },
@@ -477,7 +479,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
 
   // ---------- Objetos ----------
   const velocidad = () => H * (.3 + .05 * (nivel - 1)) * D().vel;
-  const TAM = { estrella: 18, dorada: 25, meteoro: 22, corazon: 18, super: 20, lluvia: 22, mega: 40 };
+  const TAM = { estrella: 18, dorada: 25, meteoro: 22, corazon: 18, super: 20, lluvia: 22, mega: 40, lagrima: 13 };
   function nuevo(demo, forzado) {
     let tipo = forzado || 'estrella';
     if (!forzado) {
@@ -552,10 +554,14 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     const top = Math.max(...naves.map(x => x.puntos));
     const nv = 1 + Math.floor(top / 20);
     if (nv > nivel) {
-      let heroes = [];
-      for (let k = nivel + 1; k <= nv; k++) if (heroesDelNivel(k).length) heroes = heroesDelNivel(k);
+      let heroes = [], villano = 0;
+      for (let k = nivel + 1; k <= nv; k++) {
+        if (VILLANOS[k] && !vencidos.has(VILLANOS[k].clave) && !jefe) villano = k;
+        else if (heroesDelNivel(k).length) heroes = heroesDelNivel(k);
+      }
       nivel = nv; son.nivel();
-      if (heroes.length) {
+      if (villano) empezarJefe(villano);
+      else if (heroes.length) {
         llamarHeroes(heroes);
         aviso(heroes.length > 1 ? '¡Nivel ' + nivel + '! Llegan los 3 superhéroes' : '¡Nivel ' + nivel + '! Llega ' + HEROES[heroes[0]].nombre);
       } else aviso('¡Nivel ' + nivel + '!');
@@ -584,6 +590,11 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
         if (n.inv > 0) return;
         it.muerto = true; perderVidas(n, 2, it.x, it.y);
         break;
+      case 'lagrima':
+        if (n.superT > 0) { it.muerto = true; son.pum(); explotar(it.x, it.y, '#9be7ff', 10); break; }
+        if (n.inv > 0) return;
+        it.muerto = true; perderVidas(n, 1, it.x, it.y);
+        break;
       case 'corazon':
         it.muerto = true;
         n.vidas = Math.min(vidasMax, n.vidas + 1); son.vida(); explotar(it.x, it.y, '#ff5d8f', 14);
@@ -607,6 +618,237 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     }
     hud();
   }
+
+  // ---------- Archienemigos: en ciertos niveles hay que vencer a un villano disparándole amorotis ----------
+  const VILLANOS = { 10: { clave: 'aurora', nombre: 'Aurora Groseronta' } };
+  const NOMBRE_VILLANO = {}; Object.values(VILLANOS).forEach(v => { NOMBRE_VILLANO[v.clave] = v.nombre; });
+  const FASES = ['entra', 'pelea', 'buena'];
+  let jefe = null, amores = [], vencidos = new Set();
+  const radioJefe = () => clamp(W * .11, 46, 72);
+  const yJefe = () => Math.max(H * .22, 96 + radioJefe() * 1.4);
+  function empezarJefe(nv) {
+    const v = VILLANOS[nv];
+    const hpMax = modo === 2 ? 90 : 60;
+    jefe = { clave: v.clave, nombre: v.nombre, x: W / 2, y: -radioJefe() * 2, hp: hpMax, hpMax, fase: 'entra', t: 0, llanto: 1.2, descarga: 3.6, golpeT: 0, ayuda: false, corazonT: 7 };
+    amores = []; lluviaT = 0;
+    son.alarma();
+    aviso('¡Cuidado! Llega ' + v.nombre);
+  }
+  function lagrima(x, y, vx, k = 1) {
+    const r = TAM.lagrima * (W < 500 ? .95 : 1.15);
+    items.push({ id: ++idSeq, tipo: 'lagrima', r, x, y, vx, vy: H * .36 * D().vel * k, rot: 0, vr: 0, zz: 0, fase: 0, alerta: 0 });
+  }
+  function pasoJefe(dt) {
+    const j = jefe; if (!j) return;
+    const R = radioJefe(), yObj = yJefe();
+    j.t += dt; if (j.golpeT > 0) j.golpeT -= dt;
+    if (j.fase === 'entra') {
+      j.y += (yObj - j.y) * Math.min(1, dt * 2.2);
+      j.x += (W / 2 - j.x) * Math.min(1, dt * 2);
+      if (j.t > 1.8) { j.fase = 'pelea'; j.t = 0; aviso('¡Lanza amorotis!'); }
+      return;
+    }
+    if (j.fase === 'buena') {
+      if (j.t > 3.4) j.y -= 150 * dt; else j.y += (yObj + Math.sin(t * 2) * 6 - j.y) * Math.min(1, dt * 3);
+      if (j.y < -R * 3) jefe = null;
+      return;
+    }
+    // pelea: llora lágrimas y, cuando se enoja (menos de la mitad), lanza descargas en abanico
+    const enojo = j.hp / j.hpMax < .5;
+    j.x = W / 2 + Math.sin(j.t * (enojo ? .95 : .7)) * (W / 2 - R * 1.3);
+    j.y = yObj + Math.sin(j.t * 1.7) * 10;
+    j.llanto -= dt;
+    if (j.llanto <= 0) {
+      j.llanto = enojo ? .75 : 1.05;
+      for (const s of [-1, 1]) lagrima(j.x + s * R * .26, j.y + R * .2, s * (20 + Math.random() * 40));
+      son.gota();
+    }
+    if (enojo) {
+      j.descarga -= dt;
+      if (j.descarga <= 0) { j.descarga = 3.6; for (let k = -2; k <= 2; k++) lagrima(j.x, j.y + R * .45, k * 85, 1.15); son.alarma(); }
+    }
+    j.corazonT -= dt;
+    if (j.corazonT <= 0) { j.corazonT = 7; if (naves.some(n => n.activa && n.vidas < vidasMax)) nuevo(false, 'corazon'); }
+    // cada nave dispara amorotis sola
+    for (const n of naves) {
+      if (!n.activa) continue;
+      n.amorT = (n.amorT || 0) - dt;
+      if (n.amorT <= 0) { n.amorT = .26; amores.push({ x: n.x, y: Y - S * .55 * n.esc, i: n.i }); }
+    }
+    if (!j.ayuda && j.hp <= j.hpMax * .6) {
+      j.ayuda = true;
+      llamarHeroes(['robin', 'batman', 'ramoncho']);
+      aviso('¡Llegan Batman, Robin y Ramoncho!');
+    }
+  }
+  function pasoAmores(dt) {
+    const j = jefe, R = radioJefe();
+    for (const a of amores) {
+      a.y -= H * 1.1 * dt;
+      if (a.y < -20) { a.muerto = true; continue; }
+      for (const it of items) {
+        if (it.tipo === 'lagrima' && !it.muerto && Math.hypot(it.x - a.x, it.y - a.y) < it.r + 10) { it.muerto = true; a.muerto = true; explotar(it.x, it.y, '#9be7ff', 6); break; }
+      }
+      if (a.muerto) continue;
+      if (j && j.fase === 'pelea' && Math.abs(a.x - j.x) < R * .9 && Math.abs(a.y - j.y) < R * 1.05) { a.muerto = true; golpearJefe(1, a.x, a.y, '#ff8fb1'); }
+    }
+    amores = amores.filter(a => !a.muerto);
+  }
+  function golpearJefe(k, x, y, color) {
+    const j = jefe; if (!j || j.fase !== 'pelea') return;
+    j.hp = Math.max(0, j.hp - k); j.golpeT = .12;
+    explotar(x, y, color, 5);
+    if (j.hp <= 0) vencerJefe();
+  }
+  function vencerJefe() {
+    const j = jefe;
+    j.fase = 'buena'; j.t = 0; vencidos.add(j.clave);
+    for (const it of items) if (it.tipo === 'lagrima' && !it.muerto) { it.muerto = true; explotar(it.x, it.y, '#9be7ff', 4); }
+    amores = [];
+    son.poder(); son.heroes();
+    explotar(j.x, j.y, '#ff5d8f', 40); explotar(j.x, j.y, '#ffd34d', 30);
+    aviso('¡' + j.nombre.split(' ')[0] + ' se volvió buena!');
+    for (const n of naves) if (n.activa) { n.puntos += 25; n.vidas = Math.min(vidasMax, n.vidas + 1); texto(n.x, Y - S, '+25 ♥', n.color); }
+    for (let k = 0; k < 6; k++) { nuevo(false, 'dorada'); items[items.length - 1].y = -40 - k * 70; }
+    hud();
+  }
+
+  function pathCorazon(r) {
+    ctx.beginPath(); ctx.moveTo(0, r * .9);
+    ctx.bezierCurveTo(-r * 1.6, -r * .2, -r * .6, -r * 1.3, 0, -r * .45);
+    ctx.bezierCurveTo(r * .6, -r * 1.3, r * 1.6, -r * .2, 0, r * .9);
+    ctx.closePath();
+  }
+  function dibAmores() {
+    for (const a of amores) {
+      ctx.save(); ctx.translate(a.x, a.y);
+      ctx.shadowColor = '#ff5d8f'; ctx.shadowBlur = 12;
+      ctx.fillStyle = a.i ? '#ff9ec0' : '#ff5d8f';
+      pathCorazon(9); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.7)';
+      ctx.beginPath(); ctx.arc(-3.5, -3, 2, 0, 6.28); ctx.fill();
+      ctx.restore();
+    }
+  }
+  function dibLagrima(it) {
+    const r = it.r * .75;
+    ctx.save(); ctx.translate(it.x, it.y);
+    ctx.shadowColor = '#7fd3ff'; ctx.shadowBlur = 10;
+    const g = ctx.createLinearGradient(0, -r * 1.4, 0, r);
+    g.addColorStop(0, '#d6f3ff'); g.addColorStop(1, '#3fa9f5');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.5);
+    ctx.bezierCurveTo(r * .9, -r * .3, r, r * .9, 0, r);
+    ctx.bezierCurveTo(-r, r * .9, -r * .9, -r * .3, 0, -r * 1.5);
+    ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.beginPath(); ctx.ellipse(-r * .3, r * .1, r * .16, r * .3, -.3, 0, 6.28); ctx.fill();
+    ctx.restore();
+  }
+  // Aurora: niña de pelo castaño claro con trenzas, aretes dorados y camiseta blanca, sentada en su nube
+  function dibAurora(j) {
+    const R = radioJefe(), h = R * .72, buena = j.fase === 'buena';
+    const PIEL = '#f2c6a5', PELO = '#8a6446', PELO2 = '#b08860';
+    ctx.save(); ctx.translate(j.x, j.y);
+    if (j.golpeT > 0 && !reduce) ctx.translate((Math.random() - .5) * 6, 0);
+    // trenzas detrás
+    ctx.fillStyle = PELO;
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+      ctx.beginPath(); ctx.ellipse(s * h * .9, h * (.05 + k * .3), h * .17, h * .2, 0, 0, 6.28); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, -h * .08, h * 1.07, 0, 6.28); ctx.fill();
+    // camiseta blanca
+    ctx.fillStyle = '#f6f2ea';
+    ctx.beginPath(); ctx.ellipse(0, h * 1.12, h * 1.05, h * .5, 0, Math.PI, 0); ctx.fill();
+    // nube
+    ctx.fillStyle = buena ? '#ffd6e7' : '#5a4e7a';
+    for (const [cx, cy, cr] of [[-1.05, 1.3, .42], [-.5, 1.42, .5], [0, 1.36, .56], [.55, 1.42, .5], [1.08, 1.3, .42]]) {
+      ctx.beginPath(); ctx.arc(cx * h, cy * h, cr * h, 0, 6.28); ctx.fill();
+    }
+    ctx.fillStyle = buena ? 'rgba(255,158,192,.5)' : 'rgba(30,22,60,.45)';
+    ctx.beginPath(); ctx.ellipse(0, h * 1.62, h * 1.25, h * .2, 0, 0, 6.28); ctx.fill();
+    // orejas y aretes dorados
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = PIEL; ctx.beginPath(); ctx.arc(s * h * .97, h * .05, h * .17, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#ffcf4d'; ctx.beginPath(); ctx.arc(s * h * 1.0, h * .2, h * .06, 0, 6.28); ctx.fill();
+    }
+    // cara
+    ctx.fillStyle = PIEL; ctx.beginPath(); ctx.arc(0, 0, h, 0, 6.28); ctx.fill();
+    // pelo arriba, recogido en trenzas pegadas
+    ctx.fillStyle = PELO;
+    ctx.beginPath(); ctx.moveTo(-h * 1.02, -h * .2);
+    ctx.bezierCurveTo(-h * 1.05, -h * 1.25, h * 1.05, -h * 1.25, h * 1.02, -h * .2);
+    ctx.quadraticCurveTo(h * .5, -h * .62, 0, -h * .5);
+    ctx.quadraticCurveTo(-h * .5, -h * .62, -h * 1.02, -h * .2);
+    ctx.fill();
+    ctx.strokeStyle = PELO2; ctx.lineWidth = Math.max(1.5, h * .05); ctx.lineCap = 'round';
+    for (let k = -2; k <= 2; k++) {
+      ctx.beginPath(); ctx.moveTo(k * h * .3, -h * .55 - Math.abs(k) * h * .02);
+      ctx.quadraticCurveTo(k * h * .36, -h * .85, k * h * .26, -h * .98 + Math.abs(k) * h * .1); ctx.stroke();
+    }
+    ctx.fillStyle = '#ff9ec0'; ctx.beginPath(); ctx.arc(h * .55, -h * .8, h * .1, 0, 6.28); ctx.fill();
+    // coronita: morada de villana, dorada cuando es buena
+    ctx.fillStyle = buena ? '#ffd34d' : '#7b3fa0';
+    ctx.beginPath(); ctx.moveTo(-h * .38, -h * .98); ctx.lineTo(-h * .42, -h * 1.32); ctx.lineTo(-h * .18, -h * 1.12);
+    ctx.lineTo(0, -h * 1.42); ctx.lineTo(h * .18, -h * 1.12); ctx.lineTo(h * .42, -h * 1.32); ctx.lineTo(h * .38, -h * .98); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = buena ? '#ff5d8f' : '#2a1a3a'; ctx.beginPath(); ctx.arc(0, -h * 1.1, h * .07, 0, 6.28); ctx.fill();
+    // mejillas
+    ctx.fillStyle = 'rgba(255,120,140,.35)';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * h * .55, h * .32, h * .15, 0, 6.28); ctx.fill(); }
+    // nariz
+    ctx.strokeStyle = '#d99a7c'; ctx.lineWidth = Math.max(1.5, h * .05);
+    ctx.beginPath(); ctx.arc(0, h * .14, h * .07, .3, Math.PI - .3); ctx.stroke();
+    ctx.strokeStyle = '#3a2418'; ctx.fillStyle = '#3a2418'; ctx.lineWidth = Math.max(2, h * .08);
+    if (buena) {
+      // ojos felices y sonrisa con dientes
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#3a2418'; ctx.beginPath(); ctx.ellipse(s * h * .36, -h * .02, h * .1, h * .13, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * h * .36 - h * .03, -h * .07, h * .04, 0, 6.28); ctx.fill();
+      }
+      ctx.lineWidth = Math.max(1.5, h * .05);
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * h * .22, -h * .27); ctx.quadraticCurveTo(s * h * .36, -h * .34, s * h * .5, -h * .25); ctx.stroke(); }
+      ctx.fillStyle = '#a33a4a';
+      ctx.beginPath(); ctx.moveTo(-h * .34, h * .36); ctx.quadraticCurveTo(0, h * .82, h * .34, h * .36); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(-h * .3, h * .38); ctx.lineTo(h * .3, h * .38); ctx.lineTo(h * .24, h * .48); ctx.lineTo(-h * .24, h * .48); ctx.closePath(); ctx.fill();
+    } else {
+      // ojos apretados, cejas tristes, boca llorando y chorros de lágrimas
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.arc(s * h * .36, h * .04, h * .11, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(s * h * .17, -h * .3); ctx.lineTo(s * h * .52, -h * .2); ctx.stroke();
+      }
+      const abre = .17 + (reduce ? 0 : Math.abs(Math.sin(t * 9)) * .06) + (j.hp / j.hpMax < .5 ? .05 : 0);
+      ctx.fillStyle = '#7a1f33'; ctx.beginPath(); ctx.ellipse(0, h * .5, h * .25, h * abre, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.ellipse(0, h * (.5 + abre * .55), h * .13, h * .06, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = 'rgba(127,211,255,.85)';
+      for (const s of [-1, 1]) {
+        const ola = reduce ? 0 : Math.sin(t * 6 + s) * h * .03;
+        ctx.beginPath(); ctx.ellipse(s * h * .38 + ola, h * .42, h * .06, h * .3, 0, 0, 6.28); ctx.fill();
+      }
+    }
+    // nombre y barra de vida
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '800 15px "Baloo 2", "Trebuchet MS", sans-serif';
+    const rotulo = buena ? '¡Aurora ya es buena!' : j.nombre;
+    ctx.strokeStyle = 'rgba(18,15,46,.85)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    const tw = ctx.measureText(rotulo).width, lx = clamp(0, 8 + tw / 2 - j.x, W - 8 - tw / 2 - j.x);
+    ctx.strokeText(rotulo, lx, -h * 1.62 - 6);
+    ctx.fillStyle = buena ? '#ffd34d' : '#fff7e6';
+    ctx.fillText(rotulo, lx, -h * 1.62 - 6);
+    if (!buena) {
+      const bw = R * 2.2, by = -h * 1.55;
+      ctx.fillStyle = 'rgba(255,255,255,.2)'; ctx.fillRect(-bw / 2, by, bw, 8);
+      ctx.fillStyle = '#ff5d8f'; ctx.fillRect(-bw / 2, by, bw * clamp(j.hp / j.hpMax, 0, 1), 8);
+    } else {
+      ctx.fillStyle = '#ff5d8f';
+      for (let k = 0; k < 5; k++) {
+        const a = t * 1.5 + k * 1.2566;
+        ctx.save(); ctx.translate(Math.cos(a) * h * 1.6, Math.sin(a) * h * 1.1 - h * .1); pathCorazon(6); ctx.fill(); ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+  function dibJefe(j) { if (j.clave === 'aurora') dibAurora(j); }
 
   // ---------- Superhéroes: llegan en ciertos niveles y disparan a los meteoritos 5 segundos ----------
   const HEROES = {
@@ -645,15 +887,19 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
           a.disparo = .35;
           let mejor = null, dm = Infinity;
           for (const it of items) {
-            if (it.muerto || it.alerta > 0 || (it.tipo !== 'meteoro' && it.tipo !== 'mega') || it.y < 0) continue;
+            if (it.muerto || it.alerta > 0 || (it.tipo !== 'meteoro' && it.tipo !== 'mega' && it.tipo !== 'lagrima') || it.y < 0) continue;
             const d = Math.hypot(it.x - a.x, it.y - a.y);
             if (d < dm) { dm = d; mejor = it; }
           }
-          if (mejor) {
+          if (jefe && jefe.fase === 'pelea' && (!mejor || Math.random() < .5)) {
+            rayo(a.x, a.y, jefe.x, jefe.y, HEROES[a.tipo].rayo);
+            son.laser();
+            golpearJefe(1, jefe.x + (Math.random() - .5) * 24, jefe.y, HEROES[a.tipo].rayo);
+          } else if (mejor) {
             rayo(a.x, a.y, mejor.x, mejor.y, HEROES[a.tipo].rayo);
             son.laser();
             mejor.golpes = (mejor.golpes || 0) + 1;
-            if (mejor.tipo === 'meteoro' || mejor.golpes >= 2) {
+            if (mejor.tipo !== 'mega' || mejor.golpes >= 2) {
               mejor.muerto = true;
               explotar(mejor.x, mejor.y, HEROES[a.tipo].rayo, mejor.tipo === 'mega' ? 30 : 14);
             }
@@ -792,7 +1038,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     if (m) modo = m;
     vidasMax = cfg.vidas;
     crearNaves(modo);
-    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; spawnT = .6; lluviaT = 0; aliados = []; lasers = [];
+    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; spawnT = .6; lluviaT = 0; aliados = []; lasers = []; jefe = null; amores = []; vencidos = new Set();
     punteros.clear();
     $('pInicio').hidden = true; $('pFin').hidden = true; $('pPausa').hidden = true; $('pConfig').hidden = true; $('pLinea').hidden = true; $('hud').hidden = false;
     hud(); aviso('¡A volar!');
@@ -826,7 +1072,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     setTimeout(() => { $('pFin').hidden = false; $('btnOtra').focus({ preventScroll: true }); }, 700);
   }
   function menu() {
-    estado = 'inicio'; vidasMax = cfg.vidas; crearNaves(1); items = []; aliados = []; lasers = [];
+    estado = 'inicio'; vidasMax = cfg.vidas; crearNaves(1); items = []; aliados = []; lasers = []; jefe = null; amores = []; vencidos = new Set();
     $('pFin').hidden = true; $('hud').hidden = true; $('pInicio').hidden = false;
     pintarInicio();
   }
@@ -868,7 +1114,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   const red = { rol: null, peer: null, conn: null, nombreRemoto: '', miNombre: '', ultimoEnvio: 0, ev: [], mapa: new Map(), remotoX: null, codigo: '' };
   const PREFIJO = 'cazador-estrellas-v1-';
   const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const SONIDOS = new Set(['estrella', 'golpe', 'megaGolpe', 'alarma', 'pum', 'vida', 'poder', 'nivel', 'laser', 'heroes']);
+  const SONIDOS = new Set(['estrella', 'golpe', 'megaGolpe', 'alarma', 'pum', 'vida', 'poder', 'nivel', 'laser', 'heroes', 'gota']);
   SONIDOS.forEach(k => {
     const original = son[k];
     if (!original) return;
@@ -960,7 +1206,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     const nom = Array.isArray(d.nombres) ? d.nombres : [];
     naves[0].nombre = String(nom[0] || 'Jugador 1').slice(0, 12);
     naves[1].nombre = String(nom[1] || 'Jugador 2').slice(0, 12);
-    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; lluviaT = 0; red.mapa = new Map(); aliados = []; lasers = [];
+    estado = 'jugando'; nivel = 1; items = []; chispas = []; textos = []; lluviaT = 0; red.mapa = new Map(); aliados = []; lasers = []; jefe = null; amores = []; vencidos = new Set();
     ['pInicio', 'pFin', 'pPausa', 'pConfig', 'pLinea'].forEach(id => { $(id).hidden = true; });
     $('hud').hidden = false; hud();
   }
@@ -971,6 +1217,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       i: items.map(it => [it.id, it.tipo, +(it.x / W).toFixed(4), +(it.y / H).toFixed(4), +it.rot.toFixed(2), it.alerta > 0 ? 1 : 0]),
       v: naves.map(n => [+(n.x / W).toFixed(4), n.vidas, n.puntos, n.activa ? 1 : 0, +n.superT.toFixed(2), n.inv > 0 ? 1 : 0]),
       h: aliados.map(a => [a.tipo, +(a.x / W).toFixed(4), +(a.y / H).toFixed(4)]),
+      b: jefe ? [jefe.clave, +(jefe.x / W).toFixed(4), +(jefe.y / H).toFixed(4), jefe.hp, jefe.hpMax, FASES.indexOf(jefe.fase), jefe.golpeT > 0 ? 1 : 0] : 0,
+      m: amores.map(a => [+(a.x / W).toFixed(4), +(a.y / H).toFixed(4), a.i]),
       e: red.ev
     });
     red.ev = [];
@@ -1001,6 +1249,13 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       const prev = aliados.find(p => p.tipo === a[0]);
       return { tipo: a[0], tx: a[1] * W, ty: a[2] * H, x: prev ? prev.x : a[1] * W, y: prev ? prev.y : a[2] * H };
     });
+    const b = d.b;
+    if (Array.isArray(b) && NOMBRE_VILLANO[b[0]] && [1, 2, 3, 4].every(k => typeof b[k] === 'number' && isFinite(b[k]))) {
+      if (!jefe || jefe.clave !== b[0]) jefe = { clave: b[0], nombre: NOMBRE_VILLANO[b[0]], x: b[1] * W, y: b[2] * H };
+      jefe.tx = b[1] * W; jefe.ty = b[2] * H; jefe.hp = b[3]; jefe.hpMax = b[4] || 1;
+      jefe.fase = FASES[b[5]] || 'pelea'; jefe.golpeT = b[6] ? .12 : 0;
+    } else jefe = null;
+    amores = (Array.isArray(d.m) ? d.m : []).filter(a => Array.isArray(a) && typeof a[0] === 'number' && typeof a[1] === 'number').map(a => ({ x: a[0] * W, y: a[1] * H, i: a[2] ? 1 : 0 }));
     for (const e of (Array.isArray(d.e) ? d.e : [])) evento(e);
     hud();
   }
@@ -1038,6 +1293,8 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     const k = Math.min(1, dt * 15);
     for (const it of items) { it.x += (it.tx - it.x) * k; it.y += (it.ty - it.y) * k; }
     for (const a of aliados) { a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k; }
+    if (jefe && jefe.tx != null) { jefe.x += (jefe.tx - jefe.x) * k; jefe.y += (jefe.ty - jefe.y) * k; }
+    for (const a of amores) a.y -= H * 1.1 * dt;
     const ahora = performance.now();
     if (red.conn && red.conn.open && naves[1] && ahora - red.ultimoEnvio > 33) { red.ultimoEnvio = ahora; red.conn.send({ t: 'x', x: +(naves[1].x / W).toFixed(4) }); }
   }
@@ -1134,7 +1391,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       if (lluviaSpawn <= 0) { nuevo(false, Math.random() < .12 ? 'dorada' : 'estrella'); lluviaSpawn = .07; }
     } else {
       spawnT -= dt;
-      if (spawnT <= 0 && estado !== 'fin') {
+      if (spawnT <= 0 && estado !== 'fin' && !jefe) {
         nuevo(estado !== 'jugando');
         const base = estado === 'jugando' ? Math.max(.32, .85 - .06 * (nivel - 1)) * D().spawn : .9;
         spawnT = modo === 2 && estado === 'jugando' ? base * .8 : base;
@@ -1144,6 +1401,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     for (const it of items) {
       if (it.alerta > 0) { it.alerta -= dt; continue; }
       it.y += it.vy * dt; it.rot += it.vr * dt;
+      if (it.vx) it.x += it.vx * dt;
       if (it.zz) it.x = clamp(it.x + Math.cos(t * 3 + it.fase) * it.zz * 3 * dt, it.r, W - it.r);
       if (estado === 'jugando' && !it.muerto) {
         for (const n of naves) {
@@ -1160,6 +1418,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       if (it.y > H + 60) it.muerto = true;
     }
     pasoAliados(dt);
+    if (estado === 'jugando') { pasoJefe(dt); pasoAmores(dt); }
     items = items.filter(i => !i.muerto);
     }
     for (const c of chispas) { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 320 * dt; c.vida -= dt; }
@@ -1198,6 +1457,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   }
   function dibItem(it) {
     if (it.alerta > 0) { dibAlerta(it); return; }
+    if (it.tipo === 'lagrima') { dibLagrima(it); return; }
     ctx.save(); ctx.translate(it.x, it.y);
     switch (it.tipo) {
       case 'estrella':
@@ -1356,7 +1616,9 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     }
     ctx.globalAlpha = 1;
     dibLuna();
+    if (jefe) dibJefe(jefe);
     for (const it of items) dibItem(it);
+    dibAmores();
     dibRayos();
     for (const a of aliados) dibHeroe(a);
     for (const c of chispas) {
@@ -1385,6 +1647,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
   for (let i = 0; i < 5; i++) { nuevo(true); items[i].y = H * (.1 + i * .15); }
   const sala = location.hash.match(/^#sala-([A-Za-z0-9]{4})$/);
   if (sala) abrirLinea(sala[1].toUpperCase());
+  if (location.hash === '#aurora') { iniciar(1); nivel = 10; empezarJefe(10); }
   if (location.hash === '#heroes') { iniciar(1); nivel = 4; llamarHeroes(['robin', 'batman', 'ramoncho']); }
   requestAnimationFrame(loop);
 })();
