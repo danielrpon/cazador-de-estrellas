@@ -89,6 +89,15 @@ h2{font-size:clamp(2rem,8vw,2.7rem)}
 .resultados{display:flex;flex-direction:column;gap:8px;width:100%;max-width:18rem}
 .resultados div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font:800 1.5rem var(--f-titulo);font-variant-numeric:tabular-nums}
 .resultados span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mural{width:100%;max-width:19rem;border:2px solid rgba(255,211,77,.35);border-radius:18px;padding:10px 14px 12px;box-sizing:border-box;background:rgba(255,211,77,.06)}
+.mural h3{margin:0 0 6px;font:800 1.05rem var(--f-titulo);color:var(--estrella);letter-spacing:.04em}
+.mural ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.mural li{display:grid;grid-template-columns:1.8rem 1fr auto;align-items:baseline;gap:8px;font:800 1.02rem var(--f-titulo);font-variant-numeric:tabular-nums;text-align:left;padding:2px 6px;border-radius:9px}
+.mural li .pos{color:var(--tenue);text-align:center}
+.mural li .nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mural li .nom small{color:var(--tenue);font-weight:700;font-size:.78em;margin-left:5px}
+.mural li.nuevo{background:rgba(255,211,77,.2);color:var(--estrella)}
+.mural .vacio{color:var(--tenue);font-size:.9rem;margin:0}
 
 /* Configuración */
 .form{display:flex;flex-direction:column;gap:16px;width:100%;text-align:left}
@@ -162,7 +171,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       </div>
       <p class="nota" id="notaControles"></p>
       <button class="enlace" id="btnConfig" type="button">Configuración</button>
-      <p class="nota" id="recordInicio" hidden></p>
+      <div class="mural" id="muralInicio" hidden></div>
     </div>
   </div>
 
@@ -245,6 +254,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
       <div class="grande" id="finPuntos">0</div>
       <div class="resultados" id="finDos" hidden></div>
       <p class="nota" id="finRecord"></p>
+      <div class="mural" id="muralFin"></div>
       <button class="btn" id="btnOtra" type="button">Otra vez</button>
       <button class="enlace" id="btnMenu" type="button">Volver al inicio</button>
     </div>
@@ -281,7 +291,7 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     const [a, b] = cfg.nombres;
     $('eyebrowInicio').textContent = 'Reto para ' + a;
     $('notaControles').textContent = 'Solo: dedo, mouse o flechas. En pareja: ' + a + ' (naranja) usa A y D, ' + b + ' (turquesa) las flechas; en pantalla táctil cada uno arrastra su nave. En línea: cada uno juega desde su propio aparato.';
-    if (record > 0) { $('recordInicio').textContent = 'Récord: ' + record; $('recordInicio').hidden = false; }
+    if (mural.length) { pintarMural($('muralInicio')); $('muralInicio').hidden = false; }
   }
   function abrirConfig() {
     $('nombre1').value = cfg.nombres[0];
@@ -310,6 +320,40 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
 
   let record = 0;
   try { record = +localStorage.getItem('estrellas-martin-record') || 0; } catch (e) {}
+  // ---------- Mural de récords (top 5, guardado en este aparato) ----------
+  const CLAVE_MURAL = 'estrellas-martin-mural';
+  let mural = [];
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_MURAL) || '[]');
+    if (Array.isArray(g)) mural = g.filter(r => r && typeof r.n === 'string' && Number.isFinite(r.p) && r.p > 0).map(r => ({ n: r.n.slice(0, 12), p: Math.floor(r.p), nv: Math.floor(r.nv) || 1 })).slice(0, 5);
+  } catch (e) {}
+  if (!mural.length && record > 0) mural = [{ n: 'Récord viejo', p: record, nv: 1, viejo: true }];
+  function guardarMural() { try { localStorage.setItem(CLAVE_MURAL, JSON.stringify(mural.map(r => ({ n: r.n, p: r.p, nv: r.nv })))); } catch (e) {} }
+  function anotarMural(lista) {
+    const nuevos = [];
+    lista.forEach(r => { if (r.p > 0) { const fila = { n: r.n, p: r.p, nv: r.nv }; mural.push(fila); nuevos.push(fila); } });
+    mural.sort((a, b) => b.p - a.p);   // sort estable: ante empate, queda primero el más antiguo
+    mural = mural.slice(0, 5);
+    guardarMural();
+    return nuevos.filter(f => mural.includes(f));
+  }
+  function pintarMural(caja, nuevos = []) {
+    const h = document.createElement('h3'); h.textContent = '🏆 Mural de récords';
+    if (!mural.length) {
+      const p = document.createElement('p'); p.className = 'vacio'; p.textContent = 'Todavía no hay récords. ¡Sé el primero!';
+      caja.replaceChildren(h, p); return;
+    }
+    const ol = document.createElement('ol');
+    mural.forEach((r, i) => {
+      const li = document.createElement('li'); if (nuevos.includes(r)) li.className = 'nuevo';
+      const a = document.createElement('span'); a.className = 'pos'; a.textContent = ['🥇', '🥈', '🥉'][i] || (i + 1);
+      const b = document.createElement('span'); b.className = 'nom'; b.textContent = r.n;
+      if (!r.viejo) { const sm = document.createElement('small'); sm.textContent = 'nv ' + r.nv; b.append(sm); }
+      const c = document.createElement('span'); c.textContent = '★ ' + r.p;
+      li.append(a, b, c); ol.append(li);
+    });
+    caja.replaceChildren(h, ol);
+  }
   pintarInicio();
 
   // ---------- Sonido ----------
@@ -759,7 +803,9 @@ input[type="text"]:focus-visible{outline:3px solid var(--estrella);outline-offse
     const mejor = Math.max(...naves.map(n => n.puntos));
     const nuevoRecord = mejor > record;
     if (nuevoRecord) { record = mejor; try { localStorage.setItem('estrellas-martin-record', record); } catch (e) {} }
-    $('finRecord').textContent = nuevoRecord && mejor > 0 ? '¡Nuevo récord: ' + record + '!' : 'Récord: ' + record;
+    const nuevos = anotarMural(naves.map(n => ({ n: n.nombre, p: n.puntos, nv: nivel })));
+    $('finRecord').textContent = nuevoRecord && mejor > 0 ? '¡Nuevo récord: ' + record + '!' : nuevos.length ? (nuevos.length > 1 ? '¡Los dos entraron al mural!' : '¡' + nuevos[0].n + ' entró al mural!') : 'Récord: ' + record;
+    pintarMural($('muralFin'), nuevos);
     if (modo === 1) {
       const p = naves[0].puntos;
       $('finTitulo').textContent = 'Puntaje';
